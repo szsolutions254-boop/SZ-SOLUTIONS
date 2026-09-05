@@ -1,0 +1,11 @@
+# LeadHunter Pro Robots.txt
+# https://leadhunter.pro
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /owner-console
+
+# Sitemaps
+Sitemap: https://leadhunter.pro/sitemap.xml

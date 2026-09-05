@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Represents a discovered business lead and its multi-phase intelligence analysis.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "website": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviews": { "type": "integer" },
+        "mapsUrl": { "type": "string" },
+        "status": { "type": "string" },
+        "crmStatus": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "websiteAudit": {
+          "type": "object",
+          "properties": {
+            "exists": { "type": "boolean" },
+            "ssl": { "type": "boolean" },
+            "mobileResponsive": { "type": "boolean" },
+            "score": { "type": "integer" },
+            "speed": { "type": "string" },
+            "hasChat": { "type": "boolean" },
+            "hasBooking": { "type": "boolean" },
+            "hasContactForm": { "type": "boolean" },
+            "techStack": { "type": "string" },
+            "details": { "type": "string" }
+          }
+        },
+        "seoAudit": {
+          "type": "object",
+          "properties": {
+            "score": { "type": "integer" },
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "headingsStructured": { "type": "boolean" },
+            "imagesAlt": { "type": "boolean" },
+            "sitemap": { "type": "boolean" },
+            "robots": { "type": "boolean" },
+            "details": { "type": "string" }
+          }
+        },
+        "socialAudit": {
+          "type": "object",
+          "properties": {
+            "score": { "type": "integer" },
+            "facebook": { "type": "string" },
+            "instagram": { "type": "string" },
+            "linkedin": { "type": "string" },
+            "youtube": { "type": "string" },
+            "tiktok": { "type": "string" },
+            "twitter": { "type": "string" },
+            "postingFrequency": { "type": "string" },
+            "engagement": { "type": "string" },
+            "consistency": { "type": "string" }
+          }
+        },
+        "aiOpportunities": {
+          "type": "object",
+          "properties": {
+            "needRedesign": { "type": "boolean" },
+            "needChatbot": { "type": "boolean" },
+            "needAutomation": { "type": "boolean" },
+            "needSEO": { "type": "boolean" },
+            "needSocial": { "type": "boolean" },
+            "score": { "type": "integer" },
+            "priority": { "type": "string" }
+          }
+        },
+        "revenueEstimation": {
+          "type": "object",
+          "properties": {
+            "websiteRedesign": { "type": "number" },
+            "aiChatbot": { "type": "number" },
+            "seo": { "type": "number" },
+            "automation": { "type": "number" },
+            "totalValue": { "type": "number" }
+          }
+        },
+        "aiSales": {
+          "type": "object",
+          "properties": {
+            "businessSummary": { "type": "string" },
+            "problemsFound": { "type": "string" },
+            "recommendedServices": { "type": "string" },
+            "outreachEmail": { "type": "string" },
+            "outreachWhatsapp": { "type": "string" },
+            "outreachLinkedin": { "type": "string" },
+            "discoveryScript": { "type": "string" },
+            "proposalSummary": { "type": "string" }
+          }
+        },
+        "redesignConcept": {
+          "type": "object",
+          "properties": {
+            "homepageConcept": { "type": "string" },
+            "heroSection": { "type": "string" },
+            "cta": { "type": "string" },
+            "designAdvice": { "type": "string" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Represents sheet integrations and automation scan setup.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "spreadsheetId": { "type": "string" },
+        "spreadsheetUrl": { "type": "string" },
+        "schedule": { "type": "string" },
+        "automationEnabled": { "type": "boolean" },
+        "discordWebhookUrl": { "type": "string" },
+        "telegramChatId": { "type": "string" },
+        "notificationsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId"]
+    },
+    "UserSignup": {
+      "title": "UserSignup",
+      "description": "Represents a logged registration of an active system user or partner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string" },
+        "provider": { "type": "string" },
+        "lastLogin": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "suspended", "banned"] }
+      },
+      "required": ["uid", "email"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Represents a tamper-proof append-only record of administrative or high-impact client activity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetName": { "type": "string" },
+        "details": { "type": "string" },
+        "device": { "type": "string" },
+        "ip": { "type": "string" },
+        "result": { "type": "string", "enum": ["success", "failed", "denied"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "result", "timestamp"]
+    },
+    "SystemAnnouncement": {
+      "title": "SystemAnnouncement",
+      "description": "Represents a platform broadcast notice authored by Super Administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "normal", "high", "critical"] },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "priority", "authorId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Active business leads gathered by user."
+    },
+    "/settings/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Configuration settings of the system for each user."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSignup" },
+      "description": "Active registered partners and agency team member profiles."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Tamper-proof administrative action logs."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/SystemAnnouncement" },
+      "description": "System broadcast notices visible to all users."
+    }
+  }
+}

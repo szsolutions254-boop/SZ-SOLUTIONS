@@ -1,0 +1,14 @@
+{
+  "globalProvider": "auto",
+  "agentProviders": {
+    "lead-research": "auto",
+    "email-writer": "auto",
+    "sales-assistant": "auto",
+    "website-analyzer": "auto",
+    "crm-assistant": "auto",
+    "company-school-intelligence": "auto"
+  },
+  "groqModel": "llama-3.1-8b-instant",
+  "geminiModel": "gemini-3.7-flash",
+  "openaiModel": "gpt-4o-mini"
+}

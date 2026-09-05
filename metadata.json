@@ -1,0 +1,6 @@
+{
+  "name": "AI Agency Lead Hunter X",
+  "description": "AI-powered Lead Intelligence, Opportunity Discovery, Business Audit, Outreach Cadence Automation, Hunter AI Follow-Up Engine, and Lead-to-Client Conversion SaaS platform for agencies and consultants.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

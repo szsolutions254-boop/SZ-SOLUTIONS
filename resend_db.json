@@ -1,0 +1,78 @@
+{
+  "campaigns": [
+    {
+      "id": "camp-1",
+      "name": "Local SEO Acquisition Blitz",
+      "subjectA": "Fixing 3 Google Maps search errors for {{company_name}}",
+      "subjectB": "Quick question about the website for {{company_name}}",
+      "fromAddress": "Acme Growth <onboarding@resend.dev>",
+      "templateHtml": "<p>Hi {{first_name}},</p><p>I was reviewing the digital footprint for <strong>{{company_name}}</strong> in {{city}} and found 3 major indexing problems that are hiding you from local buyers.</p><p>We specialize in {{business_type}} CRO upgrades. Check your site here: <a href=\"{{website}}\">{{website}}</a>. I would love to share an audit with you!</p><p>Best,<br/>Growth Team</p>",
+      "templateText": "Hi {{first_name}},\n\nI was reviewing the digital footprint for {{company_name}} in {{city}} and found 3 major indexing problems.\n\nCheck your site: {{website}}\n\nBest,\nGrowth Team",
+      "status": "completed",
+      "createdAt": "2026-08-18T20:12:28.288Z",
+      "sentCount": 12,
+      "deliveredCount": 11,
+      "failedCount": 1,
+      "bounceCount": 0,
+      "openedCount": 8,
+      "clickedCount": 5,
+      "leadsCount": 12
+    },
+    {
+      "id": "camp-2",
+      "name": "AI Booking Assistant Autopilot Promo",
+      "subjectA": "Never miss a booking call again at {{company_name}}",
+      "fromAddress": "AI Agency OS <onboarding@resend.dev>",
+      "templateHtml": "<p>Hello {{first_name}},</p><p>We built an automated customer response assistant specifically designed for {{business_type}} services.</p><p>This lets you capture bookings 24/7 without needing full-time office staff.</p><p>Let me know if you would like a custom prototype for {{company_name}}.</p><p>Regards,<br/>Automation Specialist</p>",
+      "templateText": "Hello {{first_name}},\n\nWe built an automated customer response assistant designed for {{business_type}} services.\n\nLet me know if you want a prototype for {{company_name}}.\n\nRegards,\nAutomation Specialist",
+      "status": "draft",
+      "createdAt": "2026-08-21T08:12:28.288Z",
+      "sentCount": 0,
+      "deliveredCount": 0,
+      "failedCount": 0,
+      "bounceCount": 0,
+      "openedCount": 0,
+      "clickedCount": 0,
+      "leadsCount": 0
+    }
+  ],
+  "queue": [],
+  "logs": [
+    {
+      "id": "log-p1",
+      "campaignId": "camp-1",
+      "leadId": "lead-1",
+      "recipientEmail": "dr.zen@dentalsite.com",
+      "recipientName": "Zen Dental Spa",
+      "subject": "Fixing 3 Google Maps search errors for Zen dental Spa",
+      "status": "opened",
+      "timestamp": "2026-08-19T20:12:28.288Z"
+    },
+    {
+      "id": "log-p2",
+      "campaignId": "camp-1",
+      "leadId": "lead-2",
+      "recipientEmail": "contact@pakbuilders.pk",
+      "recipientName": "Pak Heritage Builders",
+      "subject": "Quick question about the website for Pak Heritage Builders",
+      "status": "clicked",
+      "timestamp": "2026-08-19T20:42:28.288Z"
+    },
+    {
+      "id": "log-p3",
+      "campaignId": "camp-1",
+      "leadId": "lead-3",
+      "recipientEmail": "info@vibefitness.com",
+      "recipientName": "Vibe Fitness Club",
+      "subject": "Fixing 3 Google Maps search errors for Vibe Fitness Club",
+      "status": "delivered",
+      "timestamp": "2026-08-20T20:12:28.288Z"
+    }
+  ],
+  "settings": {
+    "dailyLimit": 500,
+    "emailsPerMinute": 10,
+    "skipDuplicates": true,
+    "defaultFromAddress": "onboarding@resend.dev"
+  }
+}

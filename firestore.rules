@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Zero-Trust Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE SECURITY PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Safe admin check: checks email claim safely without throwing null errors
+    function isEmailAdmin() {
+      return isSignedIn() 
+        && request.auth.token != null
+        && ('email' in request.auth.token)
+        && request.auth.token.email == "szsolutions254@gmail.com";
+    }
+
+    function isDocAdmin(uid) {
+      return isSignedIn() 
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && ('role' in get(/databases/$(database)/documents/users/$(uid)).data)
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == "Super Administrator";
+    }
+
+    function isUserAdmin(uid) {
+      return isEmailAdmin() || isDocAdmin(uid);
+    }
+
+    // --- STRUCTURAL VALIDATION SCHEMAS (Preventing Denial of Wallet / Resource Exhaustion) ---
+
+    function isValidLead(data) {
+      return data.userId is string 
+        && data.userId.size() <= 128
+        && data.name is string 
+        && data.name.size() > 0 
+        && data.name.size() <= 256
+        && data.category is string 
+        && data.category.size() > 0 
+        && data.category.size() <= 128
+        && (data.createdAt is string || data.createdAt is timestamp);
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string 
+        && data.userId.size() <= 128
+        && (!('spreadsheetId' in data) || (data.spreadsheetId is string && data.spreadsheetId.size() <= 256))
+        && (!('spreadsheetUrl' in data) || (data.spreadsheetUrl is string && data.spreadsheetUrl.size() <= 1024))
+        && (!('schedule' in data) || (data.schedule is string && data.schedule.size() <= 64))
+        && (!('automationEnabled' in data) || data.automationEnabled is bool)
+        && (!('discordWebhookUrl' in data) || (data.discordWebhookUrl is string && data.discordWebhookUrl.size() <= 512))
+        && (!('telegramChatId' in data) || (data.telegramChatId is string && data.telegramChatId.size() <= 128))
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool);
+    }
+
+    function isValidUserSignup(data) {
+      return data.uid is string 
+        && data.uid.size() <= 128
+        && data.email is string 
+        && data.email.size() > 0 
+        && data.email.size() <= 256
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 256))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && (!('role' in data) || (data.role is string && data.role.size() <= 128))
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 64))
+        && (!('lastLogin' in data) || (data.lastLogin is string && data.lastLogin.size() <= 128))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 128))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 256))
+        && (!('agencyRole' in data) || (data.agencyRole is string && data.agencyRole.size() <= 256));
+    }
+
+    function isValidAgentCompanySettings(data) {
+      return (!('systemStatus' in data) || (data.systemStatus is string && data.systemStatus.size() <= 64))
+        && (!('providerConfig' in data) || data.providerConfig is map)
+        && (!('digestConfig' in data) || data.digestConfig is map)
+        && (!('userId' in data) || (data.userId is string && data.userId.size() <= 128))
+        && (!('updated_at' in data) || (data.updated_at is string && data.updated_at.size() <= 128));
+    }
+
+    function isValidAgentTask(data) {
+      return data.userId is string 
+        && data.userId.size() <= 128
+        && (!('id' in data) || (data.id is string && data.id.size() <= 128))
+        && (!('agent_id' in data) || (data.agent_id is string && data.agent_id.size() <= 128))
+        && (!('agent_name' in data) || (data.agent_name is string && data.agent_name.size() <= 128))
+        && (!('title' in data) || (data.title is string && data.title.size() <= 512))
+        && (!('status' in data) || (data.status is string && data.status.size() <= 64))
+        && (!('priority' in data) || (data.priority is string && data.priority.size() <= 32))
+        && (!('created_at' in data) || (data.created_at is string && data.created_at.size() <= 128))
+        && (!('updated_at' in data) || (data.updated_at is string && data.updated_at.size() <= 128));
+    }
+
+    function isValidAgentApproval(data) {
+      return data.userId is string 
+        && data.userId.size() <= 128
+        && (!('id' in data) || (data.id is string && data.id.size() <= 128))
+        && (!('type' in data) || (data.type is string && data.type.size() <= 128))
+        && (!('title' in data) || (data.title is string && data.title.size() <= 512))
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 1024))
+        && (!('risk_level' in data) || (data.risk_level is string && data.risk_level.size() <= 32))
+        && (!('agent_id' in data) || (data.agent_id is string && data.agent_id.size() <= 128))
+        && (!('agent_name' in data) || (data.agent_name is string && data.agent_name.size() <= 128))
+        && (!('target_id' in data) || (data.target_id is string && data.target_id.size() <= 128))
+        && (!('status' in data) || (data.status is string && data.status.size() <= 64))
+        && (!('comments' in data) || (data.comments is string && data.comments.size() <= 2048))
+        && (!('created_at' in data) || (data.created_at is string && data.created_at.size() <= 128))
+        && (!('updated_at' in data) || (data.updated_at is string && data.updated_at.size() <= 128));
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId is string 
+        && data.userId.size() <= 128
+        && data.action is string 
+        && data.action.size() <= 256
+        && data.result is string 
+        && data.result.size() <= 128
+        && (data.timestamp is string || data.timestamp is timestamp)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 256))
+        && (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128))
+        && (!('targetName' in data) || (data.targetName is string && data.targetName.size() <= 256))
+        && (!('details' in data) || (data.details is string && data.details.size() <= 1024))
+        && (!('device' in data) || (data.device is string && data.device.size() <= 256))
+        && (!('ip' in data) || (data.ip is string && data.ip.size() <= 128));
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string 
+        && data.title.size() > 0 
+        && data.title.size() <= 256
+        && data.content is string 
+        && data.content.size() > 0 
+        && data.content.size() <= 2048
+        && data.priority is string 
+        && data.priority.size() <= 32
+        && data.authorId is string 
+        && data.authorId.size() <= 128
+        && (data.createdAt is string || data.createdAt is timestamp);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Users collection
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserSignup(incoming())
+        && (!('role' in incoming()) || incoming().role != 'Super Administrator' || isEmailAdmin());
+        
+      allow update: if isSignedIn() 
+        && isValidId(userId)
+        && isValidUserSignup(incoming())
+        && (
+          (request.auth.uid == userId && (!('role' in incoming()) || !('role' in existing()) || incoming().role == existing().role)) 
+          || isUserAdmin(request.auth.uid)
+        );
+
+      allow delete: if isSignedIn() && isUserAdmin(request.auth.uid);
+    }
+
+    // 2. Leads collection
+    match /leads/{leadId} {
+      allow get: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isEmailAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isEmailAdmin()
+      );
+      
+      allow create: if isSignedIn() 
+        && isValidId(leadId)
+        && request.auth.uid == incoming().userId
+        && isValidLead(incoming());
+        
+      allow update: if isSignedIn() 
+        && (resource.data.userId == request.auth.uid || isEmailAdmin())
+        && incoming().userId == existing().userId
+        && isValidLead(incoming());
+
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isEmailAdmin());
+    }
+
+    // 3. Settings collection (User Integration settings)
+    match /settings/{userId} {
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isEmailAdmin());
+      
+      allow create: if isSignedIn() && request.auth.uid == userId 
+        && isValidUserSettings(incoming());
+        
+      allow update: if isSignedIn() && request.auth.uid == userId 
+        && incoming().userId == existing().userId
+        && isValidUserSettings(incoming());
+
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isEmailAdmin());
+    }
+
+    // 4. Agent Company Settings collection
+    match /agent_company_settings/{userId} {
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isEmailAdmin());
+      
+      allow create: if isSignedIn() && request.auth.uid == userId 
+        && isValidAgentCompanySettings(incoming());
+        
+      allow update: if isSignedIn() && request.auth.uid == userId 
+        && isValidAgentCompanySettings(incoming());
+
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isEmailAdmin());
+    }
+
+    // 5. Agent Tasks collection
+    match /agent_tasks/{taskId} {
+      allow get: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isEmailAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isEmailAdmin()
+      );
+      
+      allow create: if isSignedIn() 
+        && isValidId(taskId)
+        && request.auth.uid == incoming().userId
+        && isValidAgentTask(incoming());
+        
+      allow update: if isSignedIn() 
+        && (resource.data.userId == request.auth.uid || isEmailAdmin())
+        && incoming().userId == existing().userId
+        && isValidAgentTask(incoming());
+
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isEmailAdmin());
+    }
+
+    // 6. Agent Approvals collection
+    match /agent_approvals/{approvalId} {
+      allow get: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isEmailAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isEmailAdmin()
+      );
+      
+      allow create: if isSignedIn() 
+        && isValidId(approvalId)
+        && request.auth.uid == incoming().userId
+        && isValidAgentApproval(incoming());
+        
+      allow update: if isSignedIn() 
+        && (resource.data.userId == request.auth.uid || isEmailAdmin())
+        && incoming().userId == existing().userId
+        && isValidAgentApproval(incoming());
+
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isEmailAdmin());
+    }
+
+    // 7. Audit Logs collection (Append-Only)
+    match /audit_logs/{logId} {
+      allow read: if isSignedIn() && isEmailAdmin();
+      allow create: if isSignedIn() 
+        && isValidId(logId)
+        && request.auth.uid == incoming().userId
+        && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // 8. Announcements collection (Admin-only writes, Everyone reads)
+    match /announcements/{announcementId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isEmailAdmin() 
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming());
+      allow update: if isSignedIn() && isEmailAdmin() 
+        && isValidAnnouncement(incoming());
+      allow delete: if isSignedIn() && isEmailAdmin();
+    }
+  }
+}
+
