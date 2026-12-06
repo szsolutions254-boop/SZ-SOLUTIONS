@@ -108,3 +108,11 @@ LeadHunter Pro utilizes a unified **Full-Stack Single-Process Architecture** whe
 1. **Non-Blocking Fallbacks**: If external providers (Apollo, Google Places, VirusTotal) fail or hit rate limits, the pipeline continues processing remaining leads and marks status as `PARTIAL` or `FALLBACK`.
 2. **Lazy Initialization**: Database and external API clients are lazily initialized on request to prevent container startup crashes when specific credentials are unset.
 3. **Controlled Concurrency**: Heavy bulk jobs use chunked batching with backoff pauses to prevent overwhelming network sockets or exceeding rate limits.
+
+
+### 3. Multi-source social discovery (publicly indexed profiles)
+- Facebook public business pages, LinkedIn company pages, and Instagram public business profiles are discovered through the configured Firecrawl web-search provider.
+- These adapters only accept public indexed profile URLs and preserve the profile URL, source platform, and discovery provenance on each lead.
+- They do not authenticate to social networks, access private profiles, or bypass platform controls.
+- Social discovery requires a valid `FIRECRAWL_API_KEY`; each platform reports as unconfigured when the provider is unavailable.
+- Providers run in bounded parallel batches, then feed the existing normalization, deduplication, niche classification, verification, and opportunity scoring pipeline.
