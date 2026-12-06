@@ -1387,27 +1387,46 @@ export class LeadSourceOrchestrator {
       const rawCandidates: RawCandidate[] = [];
       const providerStats: Record<string, { candidates: number; latencyMs: number; status: string }> = {};
 
-      for (const provider of availableProviders) {
-        const pStart = Date.now();
-        try {
+      // Run providers in small parallel batches: faster than serial requests,
+      // while limiting pressure on shared APIs and keeping provider failures isolated.
+      const providerBatchSize = 3;
+      for (let offset = 0; offset < availableProviders.length; offset += providerBatchSize) {
+        const batch = availableProviders.slice(offset, offset + providerBatchSize);
+        const batchResults = await Promise.allSettled(batch.map(async provider => {
+          const pStart = Date.now();
           log(`[DISCOVERY] Sourcing from provider: ${provider.name}...`);
-          const results = await provider.search(canonicalNiche, { city, country }, Math.min(candidateBudget, 50), log);
-          const pLatency = Date.now() - pStart;
-          rawCandidates.push(...results);
+          try {
+            const results = await provider.search(canonicalNiche, { city, country }, Math.min(candidateBudget, 50), log);
+            return { provider, results, latencyMs: Date.now() - pStart };
+          } catch (error: any) {
+            return { provider, results: [] as RawCandidate[], latencyMs: Date.now() - pStart, error };
+          }
+        }));
 
-          providerStats[provider.id] = {
-            candidates: results.length,
-            latencyMs: pLatency,
-            status: 'SUCCESS'
-          };
-          log(`[DISCOVERY] ${provider.name} returned ${results.length} candidates (${pLatency}ms)`);
-        } catch (err: any) {
-          providerStats[provider.id] = {
-            candidates: 0,
-            latencyMs: Date.now() - pStart,
-            status: `FAILED: ${err.message}`
-          };
-          log(`[DISCOVERY-WARN] Provider ${provider.name} failed: ${err.message}. Continuing with remaining providers...`);
+        for (let index = 0; index < batchResults.length; index++) {
+          const settled = batchResults[index];
+          const provider = batch[index];
+          if (settled.status === 'fulfilled') {
+            const { results, latencyMs, error } = settled.value;
+            rawCandidates.push(...results);
+            providerStats[provider.id] = {
+              candidates: results.length,
+              latencyMs,
+              status: error ? `FAILED: ${error.message || 'Provider request failed'}` : 'SUCCESS'
+            };
+            if (error) {
+              log(`[DISCOVERY-WARN] Provider ${provider.name} failed: ${error.message || 'unknown error'}. Continuing...`);
+            } else {
+              log(`[DISCOVERY] ${provider.name} returned ${results.length} candidates (${latencyMs}ms)`);
+            }
+          } else {
+            providerStats[provider.id] = {
+              candidates: 0,
+              latencyMs: 0,
+              status: `FAILED: ${settled.reason?.message || 'Provider request failed'}`
+            };
+            log(`[DISCOVERY-WARN] Provider ${provider.name} failed: ${settled.reason?.message || 'unknown error'}. Continuing...`);
+          }
         }
       }
 
