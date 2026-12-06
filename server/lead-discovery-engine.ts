@@ -152,6 +152,7 @@ export interface DiscoveredLead {
   emailStatus: 'VALID' | 'RISKY' | 'INVALID' | 'UNKNOWN';
   rating: number;
   reviews: number;
+  socialProfiles?: SocialProfileLink[];
   mapsUrl: string;
   latitude: number;
   longitude: number;
@@ -382,13 +383,16 @@ export interface RawCandidate {
   ownerPhone?: string;
   ownerRole?: string;
   description?: string;
+  socialProfiles?: SocialProfileLink[];
   rawMetadata?: any;
 }
+
+export interface SocialProfileLink { platform: 'facebook' | 'linkedin' | 'instagram'; url: string; source: string; }
 
 export interface LeadSourceProvider {
   id: string;
   name: string;
-  category: 'places' | 'directory' | 'web_search' | 'osm' | 'apollo' | 'website_intelligence' | 'phone_carrier';
+  category: 'places' | 'directory' | 'web_search' | 'osm' | 'apollo' | 'social' | 'website_intelligence' | 'phone_carrier';
   isAvailable(): boolean;
   healthCheck(): Promise<ProviderHealth>;
   getCapabilities(): ProviderCapabilities;
@@ -606,8 +610,8 @@ out center ${Math.min(60, limit)};`;
           country: location.country,
           phone,
           website,
-          rating: 4.2,
-          reviews: 12,
+          rating: 0,
+          reviews: 0,
           mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ' ' + location.city)}`,
           latitude: el.lat || el.center?.lat || 0,
           longitude: el.lon || el.center?.lon || 0,
@@ -700,8 +704,8 @@ Do not output markdown code fences. Output valid JSON only.`;
         country: location.country,
         phone: p.phone || '',
         website: p.website || '',
-        rating: Number(p.rating) || 4.2,
-        reviews: Number(p.reviews) || 15,
+        rating: Number(p.rating) || 0,
+        reviews: Number(p.reviews) || 0,
         ownerName: p.ownerName || '',
         ownerEmail: p.ownerEmail || '',
         ownerRole: p.ownerRole || '',
@@ -767,8 +771,8 @@ export class FirecrawlDiscoveryProvider implements LeadSourceProvider {
           country: location.country,
           phone: anyC.phone || '',
           website: anyC.website || '',
-          rating: anyC.rating || 4.1,
-          reviews: anyC.reviews || 8,
+          rating: Number(anyC.rating) || 0,
+          reviews: Number(anyC.reviews) || 0,
           description: anyC.businessDescription || '',
           ownerName: anyC.ownerName || '',
           ownerEmail: anyC.ownerEmail || '',
@@ -848,12 +852,114 @@ export class ApolloDiscoveryProvider implements LeadSourceProvider {
         country: org.country || location.country,
         phone: org.primary_phone?.number || org.phone || '',
         website: org.website_url || '',
-        rating: 4.5,
-        reviews: 20,
+        rating: 0,
+        reviews: 0,
         description: org.short_description || '',
         rawMetadata: org
       }));
     } catch {
+      return [];
+    }
+  }
+}
+
+// --------------------------------------------------------------------------
+/**
+ * Public social-profile discovery through indexed web search.
+ *
+ * This intentionally uses Firecrawl's search API to find publicly indexed
+ * company pages. It does NOT log in to, scrape behind authentication, or
+ * bypass controls on Facebook, LinkedIn, or Instagram.
+ */
+export class SocialProfileDiscoveryProvider implements LeadSourceProvider {
+  id: string;
+  name: string;
+  category = 'social' as const;
+  private platform: 'facebook' | 'linkedin' | 'instagram';
+  private siteQuery: string;
+
+  constructor(platform: 'facebook' | 'linkedin' | 'instagram') {
+    this.platform = platform;
+    this.id = `${platform}_public_profile_search`;
+    this.name = `${platform[0].toUpperCase() + platform.slice(1)} Public Business Profile Search`;
+    this.siteQuery = platform === 'facebook'
+      ? 'site:facebook.com'
+      : platform === 'linkedin'
+        ? 'site:linkedin.com/company'
+        : 'site:instagram.com';
+  }
+
+  isAvailable(): boolean {
+    return isFirecrawlAvailable();
+  }
+
+  async healthCheck(): Promise<ProviderHealth> {
+    if (!this.isAvailable()) {
+      return { status: 'UNCONFIGURED', lastChecked: new Date().toISOString(), latencyMs: 0, successRate: 0, errorMessage: 'FIRECRAWL_API_KEY missing; public indexed social discovery unavailable' };
+    }
+    return { status: 'AVAILABLE', lastChecked: new Date().toISOString(), latencyMs: 700, successRate: 90 };
+  }
+
+  getCapabilities(): ProviderCapabilities {
+    return {
+      supportsPagination: true,
+      supportsPhoneVerification: false,
+      supportsDecisionMakers: false,
+      supportsRealtimeSearch: true,
+      estimatedLatencyMs: 1100,
+      costPerCandidate: 0.005
+    };
+  }
+
+  async search(query: string, location: { city: string; country: string }, limit: number, logFn?: (msg: string) => void): Promise<RawCandidate[]> {
+    if (!this.isAvailable()) return [];
+    const searchQuery = `${this.siteQuery} ${query} business ${location.city} ${location.country} official profile`;
+    try {
+      const results = await searchFirecrawlCandidates({
+        query: searchQuery,
+        limit: Math.min(20, limit),
+        country: location.country
+      }, logFn);
+      const candidates: RawCandidate[] = [];
+      for (const result of results) {
+        const url = String(result.website || '').trim();
+        let parsed: URL;
+        try { parsed = new URL(url); } catch { continue; }
+        const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+        const allowed = this.platform === 'facebook'
+          ? host === 'facebook.com' || host.endsWith('.facebook.com')
+          : this.platform === 'linkedin'
+            ? host === 'linkedin.com' || host.endsWith('.linkedin.com')
+            : host === 'instagram.com' || host.endsWith('.instagram.com');
+        if (!allowed) continue;
+        const path = parsed.pathname.toLowerCase();
+        if (this.platform === 'linkedin' && !path.startsWith('/company/')) continue;
+        if (this.platform === 'instagram' && (!path || path === '/' || /^\/(p|reel|stories|explore|accounts)\//.test(path))) continue;
+        if (this.platform === 'facebook' && /^\/(watch|reel|groups|events|marketplace|login|share)\//.test(path)) continue;
+
+        const profileUrl = parsed.origin + parsed.pathname.replace(/\/$/, '');
+        candidates.push({
+          sourceProvider: this.id,
+          externalId: profileUrl,
+          name: result.name,
+          category: query,
+          address: `${location.city}, ${location.country}`,
+          city: location.city,
+          country: location.country,
+          phone: result.phone || '',
+          website: '',
+          rating: 0,
+          reviews: 0,
+          description: result.snippet || '',
+          socialProfiles: [{ platform: this.platform, url: profileUrl, source: 'firecrawl_public_search' }],
+          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(result.name + ' ' + location.city)}`,
+          rawMetadata: { platform: this.platform, profileUrl, searchSnippet: result.snippet || '', discoveryMethod: 'publicly_indexed_web_search' }
+        });
+      }
+      if (logFn) logFn(`[${this.platform.toUpperCase()}-DISCOVERY] Found ${candidates.length} publicly indexed business profiles`);
+      return candidates;
+    } catch (err: any) {
+      if (logFn) logFn(`[${this.platform.toUpperCase()}-DISCOVERY] Search failed safely: ${err.message || 'unknown error'}`);
       return [];
     }
   }
@@ -1069,7 +1175,10 @@ export class LeadSourceOrchestrator {
       new OpenStreetMapProvider(),
       new GeminiGroundedWebProvider(),
       new FirecrawlDiscoveryProvider(),
-      new ApolloDiscoveryProvider()
+      new ApolloDiscoveryProvider(),
+      new SocialProfileDiscoveryProvider('facebook'),
+      new SocialProfileDiscoveryProvider('linkedin'),
+      new SocialProfileDiscoveryProvider('instagram')
     ];
   }
 
@@ -1278,27 +1387,46 @@ export class LeadSourceOrchestrator {
       const rawCandidates: RawCandidate[] = [];
       const providerStats: Record<string, { candidates: number; latencyMs: number; status: string }> = {};
 
-      for (const provider of availableProviders) {
-        const pStart = Date.now();
-        try {
+      // Run providers in small parallel batches: faster than serial requests,
+      // while limiting pressure on shared APIs and keeping provider failures isolated.
+      const providerBatchSize = 3;
+      for (let offset = 0; offset < availableProviders.length; offset += providerBatchSize) {
+        const batch = availableProviders.slice(offset, offset + providerBatchSize);
+        const batchResults = await Promise.allSettled(batch.map(async provider => {
+          const pStart = Date.now();
           log(`[DISCOVERY] Sourcing from provider: ${provider.name}...`);
-          const results = await provider.search(canonicalNiche, { city, country }, Math.min(candidateBudget, 50), log);
-          const pLatency = Date.now() - pStart;
-          rawCandidates.push(...results);
+          try {
+            const results = await provider.search(canonicalNiche, { city, country }, Math.min(candidateBudget, 50), log);
+            return { provider, results, latencyMs: Date.now() - pStart };
+          } catch (error: any) {
+            return { provider, results: [] as RawCandidate[], latencyMs: Date.now() - pStart, error };
+          }
+        }));
 
-          providerStats[provider.id] = {
-            candidates: results.length,
-            latencyMs: pLatency,
-            status: 'SUCCESS'
-          };
-          log(`[DISCOVERY] ${provider.name} returned ${results.length} candidates (${pLatency}ms)`);
-        } catch (err: any) {
-          providerStats[provider.id] = {
-            candidates: 0,
-            latencyMs: Date.now() - pStart,
-            status: `FAILED: ${err.message}`
-          };
-          log(`[DISCOVERY-WARN] Provider ${provider.name} failed: ${err.message}. Continuing with remaining providers...`);
+        for (let index = 0; index < batchResults.length; index++) {
+          const settled = batchResults[index];
+          const provider = batch[index];
+          if (settled.status === 'fulfilled') {
+            const { results, latencyMs, error } = settled.value;
+            rawCandidates.push(...results);
+            providerStats[provider.id] = {
+              candidates: results.length,
+              latencyMs,
+              status: error ? `FAILED: ${error.message || 'Provider request failed'}` : 'SUCCESS'
+            };
+            if (error) {
+              log(`[DISCOVERY-WARN] Provider ${provider.name} failed: ${error.message || 'unknown error'}. Continuing...`);
+            } else {
+              log(`[DISCOVERY] ${provider.name} returned ${results.length} candidates (${latencyMs}ms)`);
+            }
+          } else {
+            providerStats[provider.id] = {
+              candidates: 0,
+              latencyMs: 0,
+              status: `FAILED: ${settled.reason?.message || 'Provider request failed'}`
+            };
+            log(`[DISCOVERY-WARN] Provider ${provider.name} failed: ${settled.reason?.message || 'unknown error'}. Continuing...`);
+          }
         }
       }
 
@@ -1614,8 +1742,9 @@ export class LeadSourceOrchestrator {
             websiteQualityScore: webReport.qualityScore,
             email: rawEmail || decisionMaker.ownerEmail,
             emailStatus,
-            rating: cand.rating || 4.2,
-            reviews: cand.reviews || 10,
+            rating: Number(cand.rating) || 0,
+            reviews: Number(cand.reviews) || 0,
+            socialProfiles: cand.socialProfiles || [],
             mapsUrl: cand.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cand.name + ' ' + city)}`,
             latitude: cand.latitude || 0,
             longitude: cand.longitude || 0,

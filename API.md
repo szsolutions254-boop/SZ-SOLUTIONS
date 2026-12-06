@@ -264,3 +264,31 @@ Dispatches tailored cold email campaigns via Resend API.
   "html": "<p>Hi Dr. Sarah, noticed your clinic currently has no direct online booking...</p>"
 }
 ```
+
+
+---
+
+## 7. Multi-source social discovery
+
+The `POST /api/leads/discover` endpoint now includes public social profile discovery providers when `FIRECRAWL_API_KEY` is configured.
+
+Supported indexed profile types:
+- Facebook public business pages
+- LinkedIn company pages (`/company/` profiles)
+- Instagram public business profiles (content, reels, login, and discovery URLs are excluded)
+
+Each returned lead may include:
+
+```json
+{
+  "socialProfiles": [
+    {
+      "platform": "linkedin",
+      "url": "https://www.linkedin.com/company/example",
+      "source": "firecrawl_public_search"
+    }
+  ]
+}
+```
+
+Social profile URLs are discovery evidence, not proof of ownership or contact verification. Private/authenticated content is not accessed. Social discovery depends on the Firecrawl key and the search engine's public index coverage.
