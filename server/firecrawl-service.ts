@@ -203,7 +203,7 @@ class ConcurrencyLimiter {
 
 const firecrawlLimiter = new ConcurrencyLimiter(3);
 
-let runtimeFirecrawlApiKey = process.env.FIRECRAWL_API_KEY || 'fc-8e667f8056cc43abb630810ae0d6de56';
+let runtimeFirecrawlApiKey = process.env.FIRECRAWL_API_KEY || '';
 
 export function setFirecrawlApiKey(key: string): void {
   runtimeFirecrawlApiKey = key;
@@ -211,7 +211,7 @@ export function setFirecrawlApiKey(key: string): void {
 }
 
 export function getFirecrawlApiKey(): string {
-  return runtimeFirecrawlApiKey || process.env.FIRECRAWL_API_KEY || 'fc-8e667f8056cc43abb630810ae0d6de56';
+  return runtimeFirecrawlApiKey || process.env.FIRECRAWL_API_KEY || '';
 }
 
 /**
@@ -368,16 +368,16 @@ export async function searchFirecrawlCandidates(
       // Extract basic business title & contact heuristics from snippet
       const cleanTitle = title.split(/[-|–•]/)[0].trim() || 'Business';
       const phoneMatch = markdown.match(/(?:\+92|0|\+1|\+44)[0-9\s-]{9,15}/);
-      const phone = phoneMatch ? phoneMatch[0].trim() : 'No public phone';
+      const phone = phoneMatch ? phoneMatch[0].trim() : '';
 
       candidates.push({
         name: cleanTitle,
         category: 'Business Listing',
-        address: 'Web Discovered Listing',
+        address: '',
         phone,
         website: url,
-        rating: 4.3,
-        reviews: 12,
+        rating: 0,
+        reviews: 0,
         mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanTitle)}`,
         latitude: 0,
         longitude: 0,
