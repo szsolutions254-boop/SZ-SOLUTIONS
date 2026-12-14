@@ -335,89 +335,75 @@ export default function App() {
 
   // Add newly discovered listings, run AI SEO Audit automatically, save to Firestore & attach reports to Sales Kit
   const handleNewLeadsDiscovered = async (newLeads: Lead[]) => {
+    // Discovery does not perform a technical website/SEO crawl. Never fabricate
+    // audit metrics or claim that checks ran. Scores remain neutral until a
+    // real audit service supplies evidence.
     const processedLeads = newLeads.map(l => {
-      // 1. Perform automated AI SEO Audit
-      const hasWebsite = l.website && l.website !== 'No Website' && l.website.trim() !== '';
-      const randomSeoScore = hasWebsite ? Math.floor(Math.random() * 25) + 55 : 0; // 55-80, or 0 if no website
-      const randomWebScore = hasWebsite ? Math.floor(Math.random() * 30) + 50 : 0;
-      
+      const hasWebsite = Boolean(l.website && l.website !== 'No Website' && l.website.trim());
+      const notAudited = 'Not audited yet. Run the website audit to collect verified evidence.';
+
       const seoAudit = {
-        score: randomSeoScore,
-        title: hasWebsite ? `${l.name} | Premium Services & Consultation` : '',
-        description: hasWebsite ? `Welcome to ${l.name}. Discover our verified local services and schedule a session today.` : '',
-        headingsStructured: Math.random() > 0.4,
-        imagesAlt: Math.random() > 0.5,
-        sitemap: Math.random() > 0.3,
-        robots: Math.random() > 0.3,
-        details: hasWebsite 
-          ? `Crawl complete. Major local SEO structures are present, but missing structured JSON-LD schema tags. Robots.txt found, Sitemap.xml loaded.`
-          : 'No website available. Organic visibility is zero.'
+        score: 0,
+        title: '',
+        description: '',
+        headingsStructured: false,
+        imagesAlt: false,
+        sitemap: false,
+        robots: false,
+        details: hasWebsite ? notAudited : 'No public website was provided for this business.'
       };
 
       const websiteAudit = {
         exists: hasWebsite,
-        ssl: hasWebsite ? Math.random() > 0.15 : false,
-        mobileResponsive: hasWebsite ? Math.random() > 0.1 : false,
-        score: randomWebScore,
-        speed: hasWebsite ? (Math.random() > 0.5 ? 'Slow' : 'Average') : 'Slow',
-        hasChat: Math.random() > 0.8,
-        hasBooking: Math.random() > 0.7,
-        hasContactForm: hasWebsite ? Math.random() > 0.25 : false,
-        techStack: hasWebsite ? 'WordPress, Apache Web Server' : 'None',
-        details: hasWebsite ? 'Vulnerability scan complete. Performance is bottlenecked by slow Server Response times (TTFB) and heavy uncompressed image files.' : 'No website deployed.'
+        ssl: false,
+        mobileResponsive: false,
+        score: 0,
+        speed: 'Not tested',
+        hasChat: false,
+        hasBooking: false,
+        hasContactForm: false,
+        techStack: 'Not detected',
+        details: hasWebsite ? notAudited : 'No public website was provided for this business.'
       };
 
-      // 2 & 3. Calculate Opportunity Score
-      const oppScore = hasWebsite ? Math.floor((100 - randomSeoScore) * 0.7 + (100 - randomWebScore) * 0.3) : 95;
       const aiOpportunities = {
-        needRedesign: !hasWebsite || randomWebScore < 60,
-        needChatbot: Math.random() > 0.5,
-        needAutomation: Math.random() > 0.3,
-        needSEO: randomSeoScore < 75,
-        needSocial: Math.random() > 0.5,
-        score: oppScore,
-        priority: oppScore > 85 ? 'Extreme' : oppScore > 70 ? 'Hot' : 'High'
+        needRedesign: false,
+        needChatbot: false,
+        needAutomation: false,
+        needSEO: false,
+        needSocial: false,
+        score: 0,
+        priority: 'Medium' as const
       };
 
       const revenueEstimation = {
-        websiteRedesign: !hasWebsite ? 1500 : randomWebScore < 60 ? 850 : 0,
-        aiChatbot: 400,
-        seo: randomSeoScore < 75 ? 650 : 0,
-        automation: 500,
-        totalValue: (!hasWebsite ? 1500 : randomWebScore < 60 ? 850 : 0) + 400 + (randomSeoScore < 75 ? 650 : 0) + 500
+        websiteRedesign: 0,
+        aiChatbot: 0,
+        seo: 0,
+        automation: 0,
+        totalValue: 0
       };
 
-      // 4 & 5. Attach SEO Report to Sales Kit (aiSales) and Email
-      const domainName = hasWebsite ? l.website : 'your website';
       const aiSales = {
-        businessSummary: `${l.name} is a local business based at ${l.address}. They have a rating of ${l.rating} stars with ${l.reviews} reviews on Google Maps.`,
-        problemsFound: hasWebsite 
-          ? `We detected key SEO and Performance issues on your website ${domainName}: SEO Audit Score is ${randomSeoScore}/100, page speed is ${websiteAudit.speed}, and structured schema files are missing.`
-          : `We found that your business does not have a registered public website. This severely limits your organic Google Maps visibility.`,
-        recommendedServices: hasWebsite 
-          ? `1. Speed optimization to fix FCP\n2. Title & Heading tag optimization\n3. Structured local business schema configuration`
-          : `1. Full responsive landing page design using our AI Website Builder\n2. Google Maps profile optimization`,
-        outreachEmail: `Subject: Quick digital footprint audit for ${l.name} - organic growth ideas
+        businessSummary: `${l.name} is listed at ${l.address || 'an unverified address'}. Public rating: ${l.rating ?? 'not available'}; reviews: ${l.reviews ?? 'not available'}.`,
+        problemsFound: hasWebsite
+          ? 'No verified website audit has been run yet. Do not claim technical problems until evidence is collected.'
+          : 'No public website was found in the discovery result. Verify manually before contacting the business.',
+        recommendedServices: 'Run a verified website and business audit before recommending services.',
+        outreachEmail: `Subject: A question about ${l.name}'s online presence
 
-Hi Team,
+Hi,
 
-I ran a quick automated digital footprint audit on ${l.name} and wanted to share some major insights.
+I came across ${l.name} while researching businesses in your area. I have not yet completed a technical website audit, so I do not want to assume there are issues.
 
-Your current SEO visibility score is ${randomSeoScore}/100. Our diagnostic crawlers identified:
-- Page Speed is rated as ${websiteAudit.speed}
-- Google Local Schema structured files are missing
-- Title and Meta tags could be expanded to pull in more local leads
-
-We have prepared a complete Executive SEO audit and growth roadmap report for ${l.name}. 
-
-Would you be open to a quick 10-minute chat or a custom WhatsApp walkthrough?
+Would you be open to a brief conversation about your current website and customer acquisition goals?
 
 Best regards,
-Growth Partner Team`,
-        outreachWhatsapp: `Hi, I did a quick SEO audit of ${l.name} and found some optimization ideas to boost your Google Maps ranking. Your SEO score is ${randomSeoScore}/100. Let me know if you want the full PDF report!`,
-        outreachLinkedin: `Hi there, noticed ${l.name} is doing great on Google Maps. We compiled a quick digital footprint audit showing your SEO score is ${randomSeoScore}/100 with actionable tips. Let's connect!`,
-        discoveryScript: `Hi! This is the growth team. We recently completed a digital audit of ${l.name} and noticed some technical SEO improvements that can increase your customer bookings.`,
-        proposalSummary: `Full-suite local SEO optimization and speed upgrade to boost ${l.name} to the top of Google Map Pack.`
+SZ-SOLUTIONS`,
+        outreachWhatsapp: `Hi, I came across ${l.name} and wanted to ask about your current website and customer acquisition goals. I have not run a technical audit yet, so I don't want to assume anything. Would you be open to a quick conversation?`,
+        outreachLinkedin: `Hello, I came across ${l.name} and would be interested in learning about your current digital growth priorities. I have not run a technical audit, so I would welcome a conversation before making recommendations.`,
+        discoveryScript: `Hello, I'm reaching out to understand ${l.name}'s current online presence and business growth priorities. Would now be a suitable time for a brief conversation?`,
+        proposalSummary: 'Prepare a proposal only after a discovery conversation and evidence-based needs assessment.'
       };
 
       return {
