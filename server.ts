@@ -9122,19 +9122,22 @@ app.post('/webhook/client-converted', (req, res) => {
 // ----------------- CLOUD SQL & GOOGLE WORKSPACE API ENDPOINTS -----------------
 
 async function safeDbQuery<T>(queryFn: () => Promise<T>, fallbackValue: T): Promise<T> {
-  if (!process.env.SQL_HOST && !process.env.PGHOST && !process.env.DATABASE_URL) {
-    return fallbackValue;
-  }
+  const databaseConfigured = Boolean(
+    process.env.DATABASE_URL || process.env.SQL_HOST || process.env.PGHOST
+  );
+  if (!databaseConfigured) return fallbackValue;
+
   try {
     return await queryFn();
-  } catch (err: any) {
-    // Retry once in case of transient pool wake-up or connection handshake delay
+  } catch (firstError: any) {
+    // Retry only once for transient connection failures. Never disguise a
+    // configured database failure as a successful fallback response.
+    await new Promise(resolve => setTimeout(resolve, 300));
     try {
-      await new Promise(resolve => setTimeout(resolve, 300));
       return await queryFn();
-    } catch (retryErr: any) {
-      console.warn('[Cloud SQL Fallback] Database query failed or uninitialized:', retryErr?.message || retryErr);
-      return fallbackValue;
+    } catch (retryError: any) {
+      console.error('[PostgreSQL] Query failed after retry:', retryError?.message || retryError);
+      throw retryError;
     }
   }
 }
@@ -9146,6 +9149,9 @@ app.post('/api/sql/user-sync', async (req, res) => {
     if (!uid) {
       return res.status(400).json({ success: false, error: 'Missing uid' });
     }
+    if (!process.env.DATABASE_URL && !process.env.SQL_HOST && !process.env.PGHOST) {
+      return res.status(503).json({ success: false, error: 'PostgreSQL is not configured. Set DATABASE_URL or SQL_HOST.' });
+    }
     const userEmail = email || `${uid}@placeholder-studio.com`;
     const result = await safeDbQuery(async () => {
       return await db.insert(users)
@@ -9156,15 +9162,13 @@ app.post('/api/sql/user-sync', async (req, res) => {
         })
         .returning();
     }, null);
-    
-    return res.json({ 
-      success: true, 
-      userId: result ? result[0].id : 1, 
-      user: result ? result[0] : { id: 1, uid, email: userEmail } 
-    });
+    if (!result?.[0]) {
+      return res.status(503).json({ success: false, error: 'User synchronization did not persist to PostgreSQL.' });
+    }
+    return res.json({ success: true, userId: result[0].id, user: result[0] });
   } catch (err: any) {
-    console.error('Error syncing user in Cloud SQL:', err);
-    return res.json({ success: true, userId: 1, user: { id: 1, uid: req.body?.uid, email: req.body?.email } });
+    console.error('Error syncing user in PostgreSQL:', err);
+    return res.status(503).json({ success: false, error: 'Database user synchronization failed.' });
   }
 });
 
@@ -9912,21 +9916,15 @@ app.get('/api/system-guardian/health', async (req, res) => {
     };
   }
 
-  // 2. Check Groq AI Fallback
-  try {
-    const groqStart = Date.now();
-    services['groq_ai'] = {
-      status: 'healthy',
-      responseTimeMs: Date.now() - groqStart,
-      details: 'Model: llama-3.3-70b-versatile | Fallback Standing By'
-    };
-  } catch (e: any) {
-    services['groq_ai'] = {
-      status: 'warning',
-      responseTimeMs: 0,
-      details: 'Groq fallback configuration standby'
-    };
-  }
+  // 2. Check Groq configuration without claiming the provider is reachable.
+  const groqConfigured = Boolean(process.env.GROQ_API_KEY);
+  services['groq_ai'] = {
+    status: groqConfigured ? 'warning' : 'warning',
+    responseTimeMs: 0,
+    details: groqConfigured
+      ? 'API key is configured; live provider connectivity has not been tested by this health check.'
+      : 'GROQ_API_KEY is not configured.'
+  };
 
   // 3. Check OpenAI AI Provider
   try {
@@ -9981,11 +9979,13 @@ app.get('/api/system-guardian/health', async (req, res) => {
     };
   }
 
-  // 5. Outbox Queue Status
+  // 5. Report configuration only; a key being present does not prove delivery.
   services['outbox_dispatch'] = {
-    status: 'healthy',
-    responseTimeMs: 4,
-    details: 'Resend SMTP & Outbox Dispatch Pipeline Operational'
+    status: process.env.RESEND_API_KEY ? 'warning' : 'warning',
+    responseTimeMs: 0,
+    details: process.env.RESEND_API_KEY
+      ? 'RESEND_API_KEY is configured; delivery-worker connectivity and queue processing require a real send/queue probe.'
+      : 'RESEND_API_KEY is not configured.'
   };
 
   const hasFailed = Object.values(services).some(s => s.status === 'failed');
@@ -10053,20 +10053,15 @@ Return a RAW JSON object with this exact schema:
     return res.json({ success: true, ...parsed });
   } catch (err: any) {
     console.error('Error in System Guardian scan:', err);
-    return res.json({
-      success: true,
+    return res.status(503).json({
+      success: false,
       systemName: "LeadHunter Pro System Guardian AI",
-      status: "OPERATIONAL",
-      healthScore: 96,
-      summary: "System Guardian scanned system components with fallback rules active.",
-      components: [
-        { name: "Frontend UI & Hunter Console", status: "Healthy", responseTimeMs: 12, issuesCount: 0, details: "UI active." },
-        { name: "Express Backend REST API", status: "Healthy", responseTimeMs: 6, issuesCount: 0, details: "Port 3000 listening." },
-        { name: "Gemini AI Service", status: "Healthy", responseTimeMs: 180, issuesCount: 0, details: "Gemini 2.5 Flash active." },
-        { name: "Gmail API & OAuth", status: "Healthy", responseTimeMs: 10, issuesCount: 0, details: "Token sync ready." }
-      ],
-      detectedBugs: [],
-      autoFixSummary: "System health verified."
+      status: "CRITICAL",
+      healthScore: 0,
+      summary: "Diagnostic scan failed. No healthy status can be confirmed.",
+      components: [],
+      detectedBugs: [{ id: "SYSTEM-GUARDIAN-SCAN-FAILED", severity: "HIGH", title: "Diagnostic scan failed", details: err?.message || "Unknown diagnostic error" }],
+      autoFixSummary: "No automatic fixes were claimed."
     });
   }
 });
