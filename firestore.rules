@@ -160,7 +160,8 @@ service cloud.firestore {
 
     // 1. Users collection
     match /users/{userId} {
-      allow read: if isSignedIn();
+      // User profile documents are private to their owner and authorized admins.
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isEmailAdmin());
       allow create: if isSignedIn() 
         && isValidId(userId)
         && request.auth.uid == userId
